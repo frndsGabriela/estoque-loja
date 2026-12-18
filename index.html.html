@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CellStock - Estoque Mobile</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Hide scrollbars for horizontal chips */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Smooth bottom sheet animation */
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Tap highlight removal for native app feel */
+        * { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-slate-200 dark:bg-black text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-hidden">
+
+    <!-- App Shell (Mobile-First, centered on Desktop like a native app) -->
+    <div id="app-shell" class="max-w-md mx-auto min-h-screen bg-slate-50 dark:bg-slate-950 shadow-2xl relative flex flex-col">
+
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
+                    <i data-lucide="smartphone" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 id="header-title" class="font-extrabold text-lg leading-tight tracking-tight">CellStock</h1>
+                    <p id="header-subtitle" class="text-xs font-medium text-slate-500 dark:text-slate-400 capitalize"></p>
+                </div>
+            </div>
+            <button onclick="toggleTheme()" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-90 transition" aria-label="Alternar tema">
+                <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+            </button>
+        </header>
+
+        <!-- Main Scrollable Content -->
+        <main class="flex-1 px-4 pt-4 pb-28 space-y-4">
+
+            <!-- TAB 1: ESTOQUE -->
+            <section id="tab-estoque" class="space-y-4">
+                <!-- Search Bar -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="search-input" oninput="renderInventory()" placeholder="Buscar modelo ou marca..."
+                        class="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-base font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Horizontal Scrollable Filter Chips -->
+                <div class="space-y-2.5 -mx-4 px-4">
+                    <!-- Category Chips -->
+                    <div id="chips-category" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+                    <!-- Brand & Frame Chips -->
+                    <div id="chips-brand-frame" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+                </div>
+
+                <!-- Results Counter -->
+                <div class="flex items-center justify-between px-1">
+                    <span id="inventory-count" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">0 peças</span>
+                    <button id="btn-reset-filters" onclick="resetFilters()" class="hidden text-xs font-bold text-blue-600 dark:text-blue-400">
+                        Limpar filtros
+                    </button>
+                </div>
+
+                <!-- Cards List -->
+                <div id="inventory-list" class="space-y-3"></div>
+
+                <!-- Empty State -->
+                <div id="inventory-empty" class="hidden py-14 text-center bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 px-6">
+                    <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                        <i data-lucide="package-search" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Nenhuma peça encontrada</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Toque no botão <strong>+</strong> para adicionar uma nova peça ao estoque.</p>
+                </div>
+            </section>
+
+            <!-- TAB 2: USADOS (HISTÓRICO) -->
+            <section id="tab-usados" class="hidden space-y-4">
+                <div class="flex gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <button id="hist-btn-today" onclick="setHistoryFilter('today')" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white transition">Hoje</button>
+                    <button id="hist-btn-all" onclick="setHistoryFilter('all')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 transition">Todos os Dias</button>
+                </div>
+
+                <div id="history-list" class="space-y-3"></div>
+
+                <div id="history-empty" class="hidden py-14 text-center bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 px-6">
+                    <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                        <i data-lucide="history" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Nenhum uso registrado</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Quando você tocar em <strong>"Usei 1"</strong> em uma peça, ela aparecerá aqui.</p>
+                </div>
+            </section>
+
+            <!-- TAB 3: RESUMO -->
+            <section id="tab-resumo" class="hidden space-y-4">
+                <!-- KPIs Grid -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1">
+                            <span class="text-xs font-bold uppercase">Total Peças</span>
+                            <i data-lucide="package" class="w-4 h-4 text-blue-500"></i>
+                        </div>
+                        <p id="stat-total" class="text-3xl font-extrabold">0</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1">
+                            <span class="text-xs font-bold uppercase">Usados Hoje</span>
+                            <i data-lucide="wrench" class="w-4 h-4 text-amber-500"></i>
+                        </div>
+                        <p id="stat-used-today" class="text-3xl font-extrabold text-amber-500">0</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1">
+                            <span class="text-xs font-bold uppercase">Telas</span>
+                            <i data-lucide="monitor-smartphone" class="w-4 h-4 text-indigo-500"></i>
+                        </div>
+                        <p id="stat-screens" class="text-3xl font-extrabold">0</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1">
+                            <span class="text-xs font-bold uppercase">Baixo (≤ 2)</span>
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-red-500"></i>
+                        </div>
+                        <p id="stat-low" class="text-3xl font-extrabold text-red-500">0</p>
+                    </div>
+                </div>
+
+                <!-- Alertas de Estoque Baixo -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="bell-ring" class="w-5 h-5 text-red-500"></i>
+                        <h2 class="font-bold text-base">Alertas de Estoque Baixo</h2>
+                    </div>
+                    <div id="low-stock-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Configurações & Backup -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                    <h2 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="settings" class="w-5 h-5 text-slate-500"></i>
+                        Backup e Aparência
+                    </h2>
+
+                    <button onclick="exportBackup()" class="w-full py-3.5 px-4 rounded-2xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold text-sm flex items-center justify-between active:scale-98 transition">
+                        <span class="flex items-center gap-3"><i data-lucide="download" class="w-5 h-5"></i> Exportar Backup (JSON)</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+
+                    <label class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 font-bold text-sm flex items-center justify-between cursor-pointer active:scale-98 transition">
+                        <span class="flex items-center gap-3"><i data-lucide="upload" class="w-5 h-5"></i> Importar Backup (JSON)</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        <input type="file" accept=".json,application/json" onchange="importBackup(event)" class="hidden">
+                    </label>
+
+                    <button onclick="toggleTheme()" class="w-full py-3.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-between active:scale-98 transition">
+                        <span class="flex items-center gap-3"><i data-lucide="contrast" class="w-5 h-5"></i> Alternar Modo Claro / Escuro</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Floating Action Button (FAB) -->
+        <button onclick="openSheet()" class="fixed bottom-24 right-5 md:right-[calc(50%-13rem+1.25rem)] z-30 w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-600/40 flex items-center justify-center active:scale-90 transition" aria-label="Adicionar nova peça">
+            <i data-lucide="plus" class="w-8 h-8"></i>
+        </button>
+
+        <!-- Fixed Bottom Navigation Bar -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 pt-2 pb-3 flex justify-around items-center">
+            <button id="nav-estoque" onclick="switchTab('estoque')" class="flex-1 flex flex-col items-center gap-1 py-1 text-blue-600 dark:text-blue-400 transition">
+                <i data-lucide="layers" class="w-6 h-6"></i>
+                <span class="text-[11px] font-bold">Estoque</span>
+            </button>
+            <button id="nav-usados" onclick="switchTab('usados')" class="flex-1 flex flex-col items-center gap-1 py-1 text-slate-400 relative transition">
+                <i data-lucide="history" class="w-6 h-6"></i>
+                <span id="nav-badge-usados" class="hidden absolute top-0 right-[26%] min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
+                <span class="text-[11px] font-semibold">Usados</span>
+            </button>
+            <button id="nav-resumo" onclick="switchTab('resumo')" class="flex-1 flex flex-col items-center gap-1 py-1 text-slate-400 relative transition">
+                <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                <span id="nav-badge-low" class="hidden absolute top-0 right-[26%] w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white dark:border-slate-900"></span>
+                <span class="text-[11px] font-semibold">Resumo</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- BOTTOM SHEET MODAL: ADICIONAR / EDITAR PEÇA -->
+    <div id="sheet-backdrop" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-end justify-center" onclick="if(event.target === this) closeSheet()">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl border-t border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto animate-slide-up shadow-2xl">
+            <!-- Drag Handle -->
+            <div class="sticky top-0 bg-white dark:bg-slate-900 pt-3 pb-2 px-5 border-b border-slate-100 dark:border-slate-800 z-10">
+                <div class="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-3"></div>
+                <div class="flex items-center justify-between">
+                    <h2 id="sheet-title" class="text-xl font-extrabold">Nova Peça</h2>
+                    <button onclick="closeSheet()" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="item-form" onsubmit="saveItem(event)" class="p-5 space-y-5">
+                <input type="hidden" id="form-id">
+
+                <!-- Categoria (Pills) -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Categoria *</label>
+                    <div id="form-category-pills" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Marca (Pills) -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Marca *</label>
+                    <div id="form-brand-pills" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Modelo -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Modelo do Aparelho *</label>
+                    <input type="text" id="form-model" required placeholder="Ex: Moto G52, iPhone 11, Note 12..."
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <!-- Tipo de Aro (Apenas para Tela) -->
+                <div id="form-frame-wrapper">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Tipo de Tela *</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="btn-frame-com" onclick="selectFrame('Com Aro')" class="py-3.5 rounded-2xl font-bold text-sm border-2 transition">
+                            Com Aro
+                        </button>
+                        <button type="button" id="btn-frame-sem" onclick="selectFrame('Sem Aro')" class="py-3.5 rounded-2xl font-bold text-sm border-2 transition">
+                            Sem Aro
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cor (Opcional, padrão Preta) -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Cor <span class="normal-case font-normal">(opcional — em branco = Preta)</span>
+                    </label>
+                    <input type="text" id="form-color" placeholder="Ex: Preta, Azul, Branca..."
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2">
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                        <button type="button" onclick="setColorQuick('Preta')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800">Preta</button>
+                        <button type="button" onclick="setColorQuick('Azul')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Azul</button>
+                        <button type="button" onclick="setColorQuick('Branca')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">Branca</button>
+                        <button type="button" onclick="setColorQuick('Dourada')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Dourada</button>
+                    </div>
+                </div>
+
+                <!-- Quantidade com botões grandes - e + -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Quantidade em Estoque</label>
+                    <div class="flex items-center justify-between gap-4 bg-slate-100 dark:bg-slate-800 p-2 rounded-2xl">
+                        <button type="button" onclick="changeFormQty(-1)" class="w-14 h-14 rounded-xl bg-white dark:bg-slate-700 shadow text-2xl font-bold flex items-center justify-center active:scale-90 transition">−</button>
+                        <span id="form-qty-display" class="text-3xl font-extrabold">1</span>
+                        <button type="button" onclick="changeFormQty(1)" class="w-14 h-14 rounded-xl bg-blue-600 text-white shadow text-2xl font-bold flex items-center justify-center active:scale-90 transition">+</button>
+                    </div>
+                </div>
+
+                <!-- Salvar -->
+                <button type="submit" class="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-base shadow-lg shadow-blue-600/30 active:scale-98 transition">
+                    Salvar Peça
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- CUSTOM CONFIRM MODAL -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-xs rounded-3xl p-6 text-center space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <div class="w-14 h-14 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-lg">Excluir peça?</h3>
+                <p id="confirm-text" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+            </div>
+            <div class="flex gap-3 pt-1">
+                <button onclick="closeConfirm()" class="flex-1 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">Cancelar</button>
+                <button id="confirm-yes" class="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-sm">Excluir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION (with Undo button) -->
+    <div id="toast-container" class="fixed bottom-24 left-1/2 -translate-x-1/2 w-[92%] max-w-sm z-40 pointer-events-none"></div>
+
+    <script>
+        // Constantes e Chaves de Armazenamento
+        const STORAGE_ITEMS = 'cellstock_mobile_items_v1';
+        const STORAGE_HISTORY = 'cellstock_mobile_history_v1';
+        const STORAGE_THEME = 'cellstock_mobile_theme_v1';
+
+        const CATEGORIES = ['Tela', 'Conector de Carga', 'Bateria', 'Tampa/Carcaça', 'Outro'];
+        const BRANDS = ['Samsung', 'Apple', 'Motorola', 'Xiaomi', 'Realme', 'LG', 'Outro'];
+
+        // Dados de exemplo realistas no primeiro acesso
+        const SAMPLE_ITEMS = [
+            { id: '1', category: 'Tela', brand: 'Motorola', model: 'Moto G52', frame: 'Com Aro', color: 'Preta', qty: 3 },
+            { id: '2', category: 'Tela', brand: 'Apple', model: 'iPhone 11', frame: 'Sem Aro', color: 'Preta', qty: 4 },
+            { id: '3', category: 'Conector de Carga', brand: 'Samsung', model: 'Galaxy A32', frame: '', color: 'Preta', qty: 2 },
+            { id: '4', category: 'Tela', brand: 'Xiaomi', model: 'Redmi Note 12', frame: 'Com Aro', color: 'Azul', qty: 1 },
+            { id: '5', category: 'Bateria', brand: 'Apple', model: 'iPhone XR', frame: '', color: 'Preta', qty: 2 },
+            { id: '6', category: 'Tampa/Carcaça', brand: 'Samsung', model: 'Galaxy A14', frame: '', color: 'Preta', qty: 5 }
+        ];
+
+        // Estado da Aplicação
+        let items = [];
+        let historyLog = [];
+        let activeTab = 'estoque';
+        let historyFilter = 'today';
+
+        // Filtros do Estoque
+        let filterCat = 'Todas';
+        let filterBrand = 'Todas';
+        let filterFrame = 'Todos';
+
+        // Estado do Formulário (Bottom Sheet)
+        let formCategory = 'Tela';
+        let formBrand = 'Samsung';
+        let formFrame = 'Com Aro';
+        let formQty = 1;
+        let toastTimer = null;
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            updateDateSubtitle();
+            loadData();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function updateDateSubtitle() {
+            const now = new Date();
+            document.getElementById('header-subtitle').textContent = now.toLocaleDateString('pt-BR', {
+                weekday: 'short', day: '2-digit', month: 'short'
+            });
+        }
+
+        function getTodayISO() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function initTheme() {
+            const saved = localStorage.getItem(STORAGE_THEME);
+            if (saved === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light');
+            lucide.createIcons();
+        }
+
+        function loadData() {
+            const rawItems = localStorage.getItem(STORAGE_ITEMS);
+            if (rawItems === null) {
+                items = [...SAMPLE_ITEMS];
+                saveItems();
+            } else {
+                try { items = JSON.parse(rawItems); } catch { items = []; }
+            }
+            const rawHist = localStorage.getItem(STORAGE_HISTORY);
+            if (rawHist) {
+                try { historyLog = JSON.parse(rawHist); } catch { historyLog = []; }
+            }
+        }
+
+        function saveItems() { localStorage.setItem(STORAGE_ITEMS, JSON.stringify(items)); }
+        function saveHistory() { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(historyLog)); }
+
+        // Navegação por Abas
+        function switchTab(tab) {
+            activeTab = tab;
+            ['estoque', 'usados', 'resumo'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    btn.className = 'flex-1 flex flex-col items-center gap-1 py-1 text-blue-600 dark:text-blue-400 relative transition';
+                    btn.querySelector('span:last-child').className = 'text-[11px] font-bold';
+                } else {
+                    btn.className = 'flex-1 flex flex-col items-center gap-1 py-1 text-slate-400 relative transition';
+                    btn.querySelector('span:last-child').className = 'text-[11px] font-semibold';
+                }
+            });
+
+            const titles = { estoque: 'CellStock', usados: 'Peças Usadas', resumo: 'Resumo do Dia' };
+            document.getElementById('header-title').textContent = titles[tab];
+            renderAll();
+        }
+
+        function renderAll() {
+            renderChips();
+            renderInventory();
+            renderHistory();
+            renderSummary();
+            updateNavBadges();
+            lucide.createIcons();
+        }
+
+        function updateNavBadges() {
+            const today = getTodayISO();
+            const usedToday = historyLog.filter(h => h.date === today).length;
+            const badgeUsados = document.getElementById('nav-badge-usados');
+            badgeUsados.textContent = usedToday;
+            badgeUsados.classList.toggle('hidden', usedToday === 0);
+
+            const lowCount = items.filter(i => i.qty <= 2).length;
+            document.getElementById('nav-badge-low').classList.toggle('hidden', lowCount === 0);
+        }
+
+        // Chips de Filtro Deslizáveis
+        function renderChips() {
+            const catContainer = document.getElementById('chips-category');
+            const cats = ['Todas', ...CATEGORIES];
+            catContainer.innerHTML = cats.map(c => {
+                const active = filterCat === c;
+                return `<button onclick="setFilterCat('${c}')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold border transition active:scale-95 ${active
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'}">${c}</button>`;
+            }).join('');
+
+            const bfContainer = document.getElementById('chips-brand-frame');
+            const frames = ['Com Aro', 'Sem Aro'];
+            const frameChips = frames.map(f => {
+                const active = filterFrame === f;
+                return `<button onclick="setFilterFrame('${f}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition active:scale-95 ${active
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/60'}">${f}</button>`;
+            }).join('');
+
+            const brandChips = ['Todas', ...BRANDS].map(b => {
+                const active = filterBrand === b;
+                return `<button onclick="setFilterBrand('${b}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95 ${active
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
+                    : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800'}">${b === 'Todas' ? 'Marca: Todas' : b}</button>`;
+            }).join('');
+
+            bfContainer.innerHTML = frameChips + brandChips;
+        }
+
+        function setFilterCat(c) { filterCat = c; renderChips(); renderInventory(); }
+        function setFilterBrand(b) { filterBrand = b; renderChips(); renderInventory(); }
+        function setFilterFrame(f) { filterFrame = filterFrame === f ? 'Todos' : f; renderChips(); renderInventory(); }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            renderInventory();
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            filterCat = 'Todas';
+            filterBrand = 'Todas';
+            filterFrame = 'Todos';
+            renderAll();
+        }
+
+        // Lista de Estoque em Cards Verticais
+        function renderInventory() {
+            const search = document.getElementById('search-input').value.toLowerCase().trim();
+            document.getElementById('btn-clear-search').classList.toggle('hidden', search === '');
+
+            const hasFilter = search !== '' || filterCat !== 'Todas' || filterBrand !== 'Todas' || filterFrame !== 'Todos';
+            document.getElementById('btn-reset-filters').classList.toggle('hidden', !hasFilter);
+
+            const filtered = items.filter(item => {
+                const mSearch = item.model.toLowerCase().includes(search) || item.brand.toLowerCase().includes(search);
+                const mCat = filterCat === 'Todas' || item.category === filterCat;
+                const mBrand = filterBrand === 'Todas' || item.brand === filterBrand;
+                const mFrame = filterFrame === 'Todos' || (item.category === 'Tela' && item.frame === filterFrame);
+                return mSearch && mCat && mBrand && mFrame;
+            }).sort((a, b) => a.model.localeCompare(b.model));
+
+            document.getElementById('inventory-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'peça encontrada' : 'peças encontradas'}`;
+
+            const listEl = document.getElementById('inventory-list');
+            const emptyEl = document.getElementById('inventory-empty');
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = filtered.map(item => {
+                const isZero = item.qty === 0;
+                const isLow = item.qty <= 2;
+                const qtyColor = isZero
+                    ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-900'
+                    : isLow
+                        ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 border-amber-200 dark:border-amber-900'
+                        : 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-900';
+
+                const colorText = item.color && item.color.trim() ? item.color : 'Preta';
+
+                return `
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border ${isZero ? 'border-red-300 dark:border-red-900' : 'border-slate-200 dark:border-slate-800'} shadow-sm space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(item.brand)}</span>
+                                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">${escapeHtml(item.category)}</span>
+                            </div>
+                            <h3 class="text-lg font-extrabold leading-tight truncate">${escapeHtml(item.model)}</h3>
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                ${item.category === 'Tela' && item.frame ? `
+                                    <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${item.frame === 'Com Aro' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'}">${escapeHtml(item.frame)}</span>
+                                ` : ''}
+                                <span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Cor: ${escapeHtml(colorText)}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-center justify-center min-w-[64px] h-16 rounded-2xl border ${qtyColor} shrink-0">
+                            <span class="text-2xl font-extrabold leading-none">${item.qty}</span>
+                            <span class="text-[10px] font-bold uppercase mt-0.5">unid.</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button onclick="useOne('${item.id}')" ${isZero ? 'disabled' : ''}
+                            class="flex-1 py-3 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition active:scale-95 ${isZero
+                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                : 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20'}">
+                            <i data-lucide="minus-circle" class="w-5 h-5"></i>
+                            Usei 1
+                        </button>
+                        <button onclick="addOne('${item.id}')" class="px-4 py-3 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-extrabold text-sm active:scale-95 transition">
+                            +1
+                        </button>
+                        <button onclick="openSheet('${item.id}')" class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 transition" aria-label="Editar">
+                            <i data-lucide="pencil" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="askDelete('${item.id}')" class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-red-500 active:scale-95 transition" aria-label="Excluir">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Ações Rápidas: Usei 1 / +1
+        function useOne(id) {
+            const item = items.find(i => i.id === id);
+            if (!item || item.qty <= 0) return;
+
+            item.qty -= 1;
+            saveItems();
+
+            const now = new Date();
+            const histEntry = {
+                id: 'h_' + Date.now(),
+                itemId: item.id,
+                category: item.category,
+                brand: item.brand,
+                model: item.model,
+                frame: item.frame || '',
+                color: item.color || 'Preta',
+                date: getTodayISO(),
+                time: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            };
+            historyLog.unshift(histEntry);
+            saveHistory();
+
+            renderAll();
+            showToast(`Baixa: ${item.model}`, histEntry.id);
+        }
+
+        function addOne(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            item.qty += 1;
+            saveItems();
+            renderAll();
+            showToast(`+1 em ${item.model}`);
+        }
+
+        function undoUsage(histId) {
+            const idx = historyLog.findIndex(h => h.id === histId);
+            if (idx === -1) return;
+            const entry = historyLog[idx];
+            const item = items.find(i => i.id === entry.itemId);
+            if (item) {
+                item.qty += 1;
+            } else {
+                items.push({
+                    id: entry.itemId, category: entry.category, brand: entry.brand,
+                    model: entry.model, frame: entry.frame, color: entry.color, qty: 1
+                });
+            }
+            historyLog.splice(idx, 1);
+            saveItems();
+            saveHistory();
+            renderAll();
+            showToast(`Devolvido: ${entry.model}`);
+        }
+
+        // Aba Usados (Histórico)
+        function setHistoryFilter(mode) {
+            historyFilter = mode;
+            const bToday = document.getElementById('hist-btn-today');
+            const bAll = document.getElementById('hist-btn-all');
+            if (mode === 'today') {
+                bToday.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white transition';
+                bAll.className = 'flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 transition';
+            } else {
+                bAll.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white transition';
+                bToday.className = 'flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 transition';
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const today = getTodayISO();
+            const list = historyFilter === 'today' ? historyLog.filter(h => h.date === today) : historyLog;
+            const listEl = document.getElementById('history-list');
+            const emptyEl = document.getElementById('history-empty');
+
+            if (list.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = list.map(h => {
+                const dateBR = h.date.split('-').reverse().join('/');
+                return `
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h4 class="font-bold text-base truncate">${escapeHtml(h.brand)} ${escapeHtml(h.model)}</h4>
+                        <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                            ${escapeHtml(h.category)}${h.frame ? ' • ' + escapeHtml(h.frame) : ''} • ${escapeHtml(h.color || 'Preta')}
+                        </p>
+                        <p class="text-xs font-bold text-amber-600 dark:text-amber-400 mt-1">${dateBR} às ${h.time}</p>
+                    </div>
+                    <button onclick="undoUsage('${h.id}')" class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+                        <i data-lucide="undo-2" class="w-4 h-4"></i>
+                        Desfazer
+                    </button>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Aba Resumo
+        function renderSummary() {
+            const total = items.reduce((s, i) => s + i.qty, 0);
+            const screens = items.filter(i => i.category === 'Tela').reduce((s, i) => s + i.qty, 0);
+            const today = getTodayISO();
+            const usedToday = historyLog.filter(h => h.date === today).length;
+            const lowItems = items.filter(i => i.qty <= 2);
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-screens').textContent = screens;
+            document.getElementById('stat-used-today').textContent = usedToday;
+            document.getElementById('stat-low').textContent = lowItems.length;
+
+            const lowListEl = document.getElementById('low-stock-list');
+            if (lowItems.length === 0) {
+                lowListEl.innerHTML = `<p class="text-sm text-emerald-600 dark:text-emerald-400 font-medium py-2">Tudo certo! Nenhuma peça com estoque baixo.</p>`;
+            } else {
+                lowListEl.innerHTML = lowItems.map(i => `
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/40">
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm truncate">${escapeHtml(i.brand)} ${escapeHtml(i.model)}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(i.category)}${i.frame ? ' • ' + escapeHtml(i.frame) : ''}</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-xl bg-red-600 text-white text-xs font-extrabold">${i.qty} un.</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Bottom Sheet (Adicionar / Editar)
+        function renderFormPills() {
+            document.getElementById('form-category-pills').innerHTML = CATEGORIES.map(c => `
+                <button type="button" onclick="selectCategory('${c}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition ${formCategory === c
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent'}">${c}</button>
+            `).join('');
+
+            document.getElementById('form-brand-pills').innerHTML = BRANDS.map(b => `
+                <button type="button" onclick="selectBrand('${b}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition ${formBrand === b
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent'}">${b}</button>
+            `).join('');
+
+            const frameWrap = document.getElementById('form-frame-wrapper');
+            frameWrap.style.display = formCategory === 'Tela' ? 'block' : 'none';
+
+            const btnCom = document.getElementById('btn-frame-com');
+            const btnSem = document.getElementById('btn-frame-sem');
+            btnCom.className = formFrame === 'Com Aro'
+                ? 'py-3.5 rounded-2xl font-bold text-sm border-2 bg-indigo-600 text-white border-indigo-600'
+                : 'py-3.5 rounded-2xl font-bold text-sm border-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent';
+            btnSem.className = formFrame === 'Sem Aro'
+                ? 'py-3.5 rounded-2xl font-bold text-sm border-2 bg-indigo-600 text-white border-indigo-600'
+                : 'py-3.5 rounded-2xl font-bold text-sm border-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent';
+        }
+
+        function selectCategory(c) { formCategory = c; renderFormPills(); }
+        function selectBrand(b) { formBrand = b; renderFormPills(); }
+        function selectFrame(f) { formFrame = f; renderFormPills(); }
+        function setColorQuick(c) { document.getElementById('form-color').value = c; }
+        function changeFormQty(delta) {
+            formQty = Math.max(0, formQty + delta);
+            document.getElementById('form-qty-display').textContent = formQty;
+        }
+
+        function openSheet(editId = null) {
+            if (editId) {
+                const item = items.find(i => i.id === editId);
+                if (!item) return;
+                document.getElementById('sheet-title').textContent = 'Editar Peça';
+                document.getElementById('form-id').value = item.id;
+                formCategory = item.category;
+                formBrand = item.brand;
+                formFrame = item.frame || 'Com Aro';
+                formQty = item.qty;
+                document.getElementById('form-model').value = item.model;
+                document.getElementById('form-color').value = item.color || '';
+            } else {
+                document.getElementById('sheet-title').textContent = 'Nova Peça';
+                document.getElementById('form-id').value = '';
+                formCategory = 'Tela';
+                formBrand = 'Samsung';
+                formFrame = 'Com Aro';
+                formQty = 1;
+                document.getElementById('form-model').value = '';
+                document.getElementById('form-color').value = '';
+            }
+            document.getElementById('form-qty-display').textContent = formQty;
+            renderFormPills();
+            document.getElementById('sheet-backdrop').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSheet() {
+            document.getElementById('sheet-backdrop').classList.add('hidden');
+        }
+
+        function saveItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('form-id').value;
+            const model = document.getElementById('form-model').value.trim();
+            const colorRaw = document.getElementById('form-color').value.trim();
+            const color = colorRaw === '' ? 'Preta' : colorRaw;
+            const frame = formCategory === 'Tela' ? formFrame : '';
+
+            if (!model) return;
+
+            if (id) {
+                const idx = items.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    items[idx] = { id, category: formCategory, brand: formBrand, model, frame, color, qty: formQty };
+                }
+                showToast('Peça atualizada!');
+            } else {
+                items.unshift({
+                    id: 'i_' + Date.now(),
+                    category: formCategory,
+                    brand: formBrand,
+                    model,
+                    frame,
+                    color,
+                    qty: formQty
+                });
+                showToast('Peça adicionada!');
+            }
+
+            saveItems();
+            closeSheet();
+            renderAll();
+        }
+
+        // Excluir com confirmação customizada
+        function askDelete(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('confirm-text').textContent = `${item.brand} ${item.model} será removida do estoque.`;
+            document.getElementById('confirm-yes').onclick = () => {
+                items = items.filter(i => i.id !== id);
+                saveItems();
+                closeConfirm();
+                renderAll();
+                showToast('Peça excluída');
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirm() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // Backup JSON
+        function exportBackup() {
+            const data = { items, historyLog, exportedAt: new Date().toISOString() };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cellstock_backup_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup exportado!');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.items)) {
+                        items = data.items;
+                        historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
+                        saveItems();
+                        saveHistory();
+                        renderAll();
+                        showToast('Backup importado com sucesso!');
+                    } else {
+                        showToast('Arquivo inválido.');
+                    }
+                } catch {
+                    showToast('Erro ao ler arquivo JSON.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // Toast com botão Desfazer opcional
+        function showToast(message, undoHistId = null) {
+            const container = document.getElementById('toast-container');
+            clearTimeout(toastTimer);
+            container.innerHTML = `
+                <div class="pointer-events-auto bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-3">
+                    <span class="text-sm font-bold truncate">${escapeHtml(message)}</span>
+                    ${undoHistId ? `<button onclick="undoUsage('${undoHistId}'); document.getElementById('toast-container').innerHTML='';" class="text-amber-400 dark:text-blue-600 font-extrabold text-xs uppercase shrink-0">Desfazer</button>` : ''}
+                </div>
+            `;
+            toastTimer = setTimeout(() => { container.innerHTML = ''; }, 3800);
+        }
+
+        // Helper para evitar XSS
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+    </script>
+</body>
+</html>
